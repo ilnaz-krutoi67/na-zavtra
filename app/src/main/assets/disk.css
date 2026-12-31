@@ -1,0 +1,43 @@
+/* Local 16:9 exposure, stable optical axis. Movie and fallback
+   poster share precisely the same crop so a pause never resizes the artwork. */
+.nz-blackhole::before{animation:none!important;transform:none!important;background-color:#000}
+.nz-blackhole::after{z-index:1}
+.nz-disk-media{pointer-events:none;user-select:none;display:block;visibility:hidden;max-width:none;object-fit:contain;aspect-ratio:16/9}
+[data-disk-running=true]>.nz-disk-media{visibility:visible}
+.nz-intro-image-frame[data-disk-running=true] #introArt,.nz-blackhole[data-disk-running=true]::before{visibility:hidden}
+.nz-intro-image-frame{background:#000}
+#intro :is(#introArt,.nz-intro-disk){aspect-ratio:16/9;left:60%;top:42%;width:clamp(850px,103vw,3840px);height:auto}
+.nz-hero-disk{position:absolute;right:0;top:50%;height:106%;width:auto;max-width:none;transform:translateY(-50%);z-index:0}
+@media(min-width:2051px){#intro :is(#introArt,.nz-intro-disk){width:min(100vw,3840px)}}
+@media(max-width:700px){#intro :is(#introArt,.nz-intro-disk){left:51%;top:42%;width:clamp(710px,142vw,960px)}}
+@media(max-width:640px){.nz-hero-disk{height:78%;width:auto;right:auto;left:68%;top:auto;bottom:0;transform:translateX(-68%)}.nz-blackhole::before{background-image:url("orbit-mobile.webp")}}
+@media(max-height:500px){#intro :is(#introArt,.nz-intro-disk){left:63%;top:43%;width:clamp(720px,100vw,1400px)}}
+/* Keep the first frame eligible for rendering in engines which defer hidden
+   videos. The poster remains on top until the media clock actually advances. */
+.nz-intro-image-frame:not([data-disk-running=true]) #introArt{z-index:1}
+.nz-blackhole:not([data-disk-running=true])::before{z-index:1}
+.nz-blackhole::after{z-index:2}
+video.nz-disk-media{visibility:visible}
+.nz-orbit-hint:not([hidden]){position:absolute;z-index:2;right:var(--nz-gutter);top:calc(var(--nz-top) + 56px);max-width:62%;font:550 11px/1.35 system-ui;color:#b8bbc4;background:#080808e0;padding:5px 8px;border-left:1px solid #878991;pointer-events:none}
+
+/* Only the light moves. The media retains its original projection. */
+.nz-intro-image-frame,.nz-blackhole{isolation:isolate}
+.nz-spectrum{position:absolute;aspect-ratio:16/9;pointer-events:none;overflow:hidden;visibility:hidden;z-index:1;mix-blend-mode:overlay}
+[data-disk-running=true]>.nz-spectrum{visibility:visible}
+ .nz-spectrum i{position:absolute;inset:0}
+.nz-spectrum .wash{animation:spread .85s ease-out both}
+@keyframes spread{
+ from{clip-path:circle(0% at var(--x) var(--y))}
+ to{clip-path:circle(150% at var(--x) var(--y))}
+}
+#intro.ready-burst,#home .cosmic-hero.ready-burst{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.nz-burst{position:fixed;inset:0;width:100%;height:100%;z-index:1000;pointer-events:none}
+.nz-disk-media,#introArt,.nz-blackhole::before{filter:brightness(.76) contrast(1.09)}
+.bursting>.nz-disk-media,.bursting>.nz-spectrum{opacity:0!important;transition:opacity .18s}
+.bursting.forming>.nz-disk-media,.bursting.forming>.nz-spectrum{opacity:1!important;transition:opacity .45s}
+@media(prefers-reduced-motion:no-preference){
+ [data-disk-running=true] .wake{animation:stellar-flow 5s linear infinite}
+ [data-disk-running=true] .dust{animation:stellar-flow 9s linear infinite}
+}
+@keyframes stellar-flow{to{stroke-dashoffset:-100}}
+.nz-spectrum.nz-trail{mix-blend-mode:screen;opacity:.4;filter:grayscale(1)}

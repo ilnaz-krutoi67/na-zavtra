@@ -1,0 +1,180 @@
+/* Local entrance: scroll zooms the fixed camera view; disk motion is a separate pre-rendered atlas. */
+#intro[hidden]{display:none!important}
+#intro{
+  --nz-progress:0;
+  --nz-scale:1;
+  --nz-travel:0px;
+  --nz-art-opacity:1;
+  --nz-copy-opacity:1;
+  --nz-copy-travel:0px;
+  position:relative;
+  z-index:1;
+  isolation:isolate;
+  height:172vh;
+  height:172svh;
+  background:#030303;
+  color:#f4f8fd;
+  overflow-anchor:none;
+}
+#intro[data-static=true]{
+  height:100vh;
+  height:100svh;
+}
+.nz-intro-stage{
+  position:sticky;
+  top:0;
+  width:100%;
+  height:100vh;
+  height:100svh;
+  overflow:hidden;
+  isolation:isolate;
+  background:#030303;
+  --nz-gutter:clamp(23px,5.25vw,80px);
+  --nz-top:clamp(22px,4.7vh,65px);
+}
+.nz-intro-image-frame{
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+  user-select:none;
+}
+:is(#introArt,.nz-intro-disk){
+  display:block;
+  position:absolute;
+  left:61%;
+  top:42%;
+  width:clamp(940px,122vw,1850px);
+  max-width:none;
+  height:auto;
+  transform-origin:68.1% 49.9%;
+  transform:translate(-68.1%,-49.9%) translateY(var(--nz-travel)) scale(var(--nz-scale));
+  opacity:var(--nz-art-opacity);
+  -webkit-mask-image:radial-gradient(ellipse at 63% 50%,#000 46%,#000 63%,transparent 86%);
+  mask-image:radial-gradient(ellipse at 63% 50%,#000 46%,#000 63%,transparent 86%);
+  /* No will-change here: static on rest/game/hidden tabs. */
+}
+.nz-intro-vignette{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:
+    linear-gradient(0deg,#030303 0%,rgba(3,3,3,.96) 6%,rgba(3,3,3,.64) 22%,rgba(3,3,3,.06) 51%,transparent 67%),
+    linear-gradient(90deg,rgba(3,3,3,.8),transparent 30%,transparent 80%,rgba(3,3,3,.26)),
+    linear-gradient(180deg,#030303b0 0%,transparent 17%);
+}
+.nz-intro-top{
+  position:absolute;
+  top:max(var(--nz-top),env(safe-area-inset-top));
+  left:max(var(--nz-gutter),env(safe-area-inset-left));
+  right:max(var(--nz-gutter),env(safe-area-inset-right));
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:20px;
+}
+.nz-intro-brand{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  min-width:0;
+  color:#d2d5d9;
+}
+.nz-intro-brand>svg{flex:none}
+.nz-intro-brand b{color:#eaedf2;display:block;font:650 16px/1.05 system-ui,sans-serif;letter-spacing:-.3px}
+.nz-intro-brand small{display:block;color:#9a9ca0;font:600 9px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.13em;margin-top:6px;white-space:nowrap}
+.nz-intro-skip{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:13px;
+  flex:none;
+  min-width:133px;
+  min-height:44px;
+  padding:0 15px 0 17px;
+  background:#0a0a0bc9;
+  border:1px solid #8e90937b;
+  border-radius:100px;
+  color:#e9ecf1;
+  font:650 13px/1 system-ui,sans-serif;
+  letter-spacing:.01em;
+}
+.nz-intro-skip:hover{background:#1c1d1e;border-color:#babcc0;color:white}
+.nz-intro-skip:focus-visible{outline:2px solid #eef2f6;outline-offset:4px}
+.nz-intro-copy{
+  position:absolute;
+  bottom:max(14.5vh,132px);
+  left:max(var(--nz-gutter),env(safe-area-inset-left));
+  right:max(var(--nz-gutter),env(safe-area-inset-right));
+  pointer-events:none;
+  transform:translateY(var(--nz-copy-travel));
+  opacity:var(--nz-copy-opacity);
+}
+.nz-intro-kicker{display:flex;align-items:center;gap:8px;color:#c8cacf;font:650 10px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.17em}
+.nz-intro-kicker span{display:inline-block;width:5px;height:5px;border-radius:100%;background:#c3c6ca;box-shadow:0 0 10px #adafb3}
+#introTitle{
+  color:#f5f9fe;
+  margin:12px 0 8px;
+  font:740 clamp(58px,8.25vw,133px)/.93 system-ui,-apple-system,Roboto,Arial,sans-serif;
+  letter-spacing:-.08em;
+  text-shadow:0 5px 25px #000b;
+}
+#introTitle span{color:#bcbfc3}
+.nz-intro-copy p{margin:18px 0 0;color:#d3d6db;font-size:clamp(15px,1.4vw,20px);line-height:1.55;text-shadow:0 1px 9px #000}
+.nz-intro-break{display:none}
+.nz-intro-bottom{
+  position:absolute;
+  left:max(var(--nz-gutter),env(safe-area-inset-left));
+  right:max(var(--nz-gutter),env(safe-area-inset-right));
+  bottom:max(clamp(20px,4.3vh,55px),env(safe-area-inset-bottom));
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:24px;
+  padding-top:18px;
+  border-top:1px solid #7476794f;
+}
+.nz-intro-instruction{display:flex;align-items:center;gap:11px;color:#e9ecf1;font-size:14px;font-weight:650;line-height:1.35}
+.nz-intro-arrow{display:inline-grid;flex:none;place-items:center;width:37px;height:37px;border:1px solid #9d9fa37f;border-radius:100%;color:#c8cbcf}
+.nz-intro-instruction small{display:block;color:#a4a7aa;font-weight:500;font-size:12px;margin:2px 0 0}
+.nz-intro-status{display:grid;grid-template-columns:clamp(72px,11vw,200px) auto;gap:6px 9px;align-items:center;color:#aaacb0;font:600 10px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.08em}
+.nz-intro-status>span{grid-column:span 2;font-size:9px}
+.nz-intro-status b{color:#d4d6db;justify-self:end;font-weight:700;font-variant-numeric:tabular-nums}
+.nz-intro-progress{height:2px;background:#47484a;overflow:hidden}
+.nz-intro-progress>span{height:100%;width:100%;display:block;background:linear-gradient(90deg,#696a6d,#dee1e6);transform-origin:left center;transform:scaleX(var(--nz-progress))}
+@media(max-width:700px){
+  .nz-intro-stage{--nz-gutter:clamp(16px,5.6vw,36px);--nz-top:21px}
+  :is(#introArt,.nz-intro-disk){left:50%;top:43%;width:clamp(895px,145vw,1150px)}
+  .nz-intro-vignette{background:linear-gradient(0deg,#030303 0%,#030303 8%,rgba(3,3,3,.73) 23%,transparent 53%,transparent 73%,#03030380 100%)}
+  .nz-intro-top{gap:9px}
+  .nz-intro-brand{gap:8px}
+  .nz-intro-brand svg{width:26px;height:26px}
+  .nz-intro-brand b{font-size:15px}
+  .nz-intro-brand small{font-size:8px;letter-spacing:.09em}
+  .nz-intro-skip{min-width:auto;padding:0 13px;gap:7px;font-size:12px}
+  .nz-intro-copy{bottom:max(15.7vh,110px)}
+  #introTitle{font-size:clamp(53px,14vw,85px);letter-spacing:-.075em;margin:9px 0 7px}
+  .nz-intro-kicker{font-size:9px;letter-spacing:.12em}
+  .nz-intro-copy p{margin-top:12px;font-size:15px;line-height:1.45}
+  .nz-intro-break{display:block}
+  .nz-intro-bottom{gap:12px;padding-top:13px;bottom:max(21px,env(safe-area-inset-bottom))}
+  .nz-intro-instruction{gap:8px;font-size:12px;white-space:nowrap}
+  .nz-intro-instruction small{font-size:10px}
+  .nz-intro-arrow{width:32px;height:32px}
+  .nz-intro-status{gap:5px 6px;font-size:9px;grid-template-columns:clamp(55px,16vw,95px) auto}
+  .nz-intro-status>span{font-size:8px;white-space:nowrap}
+}
+@media(max-height:500px){
+  .nz-intro-stage{--nz-top:12px}
+  .nz-intro-copy{bottom:83px}
+  #introTitle{font-size:clamp(48px,10vh,70px)}
+  .nz-intro-copy p{margin-top:7px;font-size:13px}
+  .nz-intro-break{display:none}
+  .nz-intro-bottom{bottom:max(12px,env(safe-area-inset-bottom));padding-top:7px}
+  :is(#introArt,.nz-intro-disk){top:43%;left:66%;width:max(800px,104vw)}
+}
+@media(prefers-reduced-motion:reduce){
+  #intro{height:100vh;height:100svh}
+  :is(#introArt,.nz-intro-disk){transform:translate(-68.1%,-49.9%);opacity:1}
+  .nz-intro-copy{transform:none;opacity:1}
+}
