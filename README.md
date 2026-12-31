@@ -2,6 +2,12 @@
 
 Школьный дневник для Windows и Android со встроенной поддержкой локальной нейросети **Qwen3-8B**. Модель скачивается отдельно на ПК пользователя. Дневник, расписание, импорт и простые вычисления работают без установки модели.
 
+## Скачать
+
+[Android 8+](https://github.com/ilnaz-krutoi67/na-zavtra/raw/downloads/NaZavtra-clean.apk) · [Скачать ZIP для Windows](https://github.com/ilnaz-krutoi67/na-zavtra/archive/refs/heads/main.zip)
+
+Тестовая сборка Android подписана отладочным ключом. На физическом устройстве она не проверялась. [Контрольная сумма APK](https://github.com/ilnaz-krutoi67/na-zavtra/tree/downloads)
+
 ## Запуск на Windows
 
 1. Установи Node.js 22 или новее. Для отдельного окна приложения нужен Microsoft Edge.
