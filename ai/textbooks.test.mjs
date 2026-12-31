@@ -37,5 +37,5 @@ for(const lan of [false,true])test('book route with '+(lan?'paired client':'desk
   assert.equal((await get('/api/textbooks/english-9-spotlight/pdf')).status,404);
   await writeFile(path.join(dir,file),Buffer.alloc(body.length,0));
   assert.equal((await get(pdf)).status,404);assert.equal((await (await get('/api/textbooks')).json()).books.some(b=>b.localPdf),false);
- }finally{if(srv){srv.closeAllConnections();await new Promise(r=>srv.close(r));}await rm(dir,{recursive:true,force:true});}
+ }finally{if(srv){srv.closeAllConnections();await new Promise(r=>srv.close(r));}await rm(dir,{recursive:true,force:true,maxRetries:4});}
 });

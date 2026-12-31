@@ -20,3 +20,23 @@ test('Local profile rejects other sites and blocks sensitive browser permissions
   assert.equal((await fetch(url+'/api/status',{headers:{Origin:'https://example.invalid'}})).status,403);
  }finally{await app.close();}
 });
+
+test('pairing code is omitted from routine status and mode responses',async()=>{
+ const {handler}=await import('./server.mjs');
+ const {createServer}=await import('node:http');
+ const server=createServer(handler({
+  host:()=> '127.0.0.1:'+server.address().port,
+  engine:{status:()=>({}),mode:()=>({})},
+  routeInfo:()=>({lanEnabled:true,pairing:'fixture'})
+ }));
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const origin='http://127.0.0.1:'+server.address().port;
+ try{
+  const status=async headers=>(await fetch(origin+'/api/status',{headers})).json();
+  assert.equal((await status({})).pairing,undefined);
+  assert.equal((await status({'X-NaZavtra-Pair':'display'})).pairing,'fixture');
+  const mode=await fetch(origin+'/api/mode',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{"paused":true}'});
+  assert.equal(mode.status,200);
+  assert.equal((await mode.json()).pairing,undefined);
+ }finally{await new Promise(resolve=>server.close(resolve));}
+});

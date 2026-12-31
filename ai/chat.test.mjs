@@ -38,7 +38,7 @@ test('desktop route checks origin and body before passing bounded chat to shared
   assert.equal((await post(JSON.stringify({messages:[user('x'.repeat(21000))]}))).status,413);
   assert.equal((await post(JSON.stringify({messages:[assistant('forbidden')]}))).status,400);
   assert.equal((await fetch(url+'/api/chat')).status,404);assert.equal(received.length,1);
- }finally{await app.close();await rm(tmp,{recursive:true,force:true});}
+ }finally{await app.close();await rm(tmp,{recursive:true,force:true,maxRetries:4});}
 });
 
 test('LAN handler requires token, denies browser Origin and remote mode/cancel, allows only validated chat',async()=>{
@@ -64,12 +64,12 @@ test('chat when local model not installed or paused does not launch a runtime',a
  }finally{await e.close();await rm(tmp,{recursive:true,force:true})}
 });
 
-test('synthetic runtime: contextual request ordering, plain text, shared busy/cancel/pause and process cleanup', {skip:process.platform==='win32'}, async()=>{
+test('synthetic runtime: contextual request ordering, plain text, shared busy/cancel/pause and process cleanup', async()=>{
  const tmp=await mkdtemp(path.join(os.tmpdir(),'nz-chat-fixture-')),file=path.join(tmp,'fixture.cjs'),pidFile=path.join(tmp,'pid'),mark=path.join(tmp,'seen');
  const script=`#!/usr/bin/env node
 const h=require('node:http'), fs=require('node:fs'),path=require('node:path');
 const get=k=>process.argv[process.argv.indexOf(k)+1];fs.writeFileSync(path.join(__dirname,'pid'),String(process.pid));
-h.createServer((q,s)=>{if(q.headers.authorization!=='Bearer '+get('--api-key')){s.writeHead(403);return s.end();}
+h.createServer((q,s)=>{if(q.headers.authorization!=='Bearer '+process.env.LLAMA_API_KEY){s.writeHead(403);return s.end();}
 if(q.url==='/health')return s.end('{}');let b='';q.on('data',x=>b+=x);q.on('end',()=>{let x=JSON.parse(b),m=x.messages,last=m[m.length-1].content;
 fs.writeFileSync(path.join(__dirname,'seen'),'1');
 if(last.includes('WAIT'))return;
@@ -81,7 +81,7 @@ const roles=m.slice(1).map(z=>z.role).join(',');const context=m.slice(1).map(z=>
 s.end(JSON.stringify({choices:[{finish_reason:'stop',message:{reasoning_content:'synthetic hidden',content:'<think>fixture hidden</think>'+roles+': '+context}}]}));});}).listen(Number(get('--port')),'127.0.0.1');
 `;
  await writeFile(file,script);await chmod(file,0o700);
- const e=await makeEngine({installedCheck:()=>true,stateDir:tmp,enginePath:file,modelPath:'stub'});
+ const e=await makeEngine({installedCheck:()=>true,stateDir:tmp,enginePath:process.execPath,engineArgs:[file],modelPath:'stub'});
  const dead=async()=>{let pid=Number(await readFile(pidFile));assert.throws(()=>process.kill(pid,0));assert.equal(e.status().engineLoaded,false);assert.equal(e.status().busy,false)};
  const waitSeen=async()=>{for(let i=0;i<60&&!existsSync(mark);i++)await new Promise(r=>setTimeout(r,50));assert.ok(existsSync(mark),'fixture received generation input')};
  const resetMark=()=>rm(mark,{force:true});
@@ -96,6 +96,11 @@ s.end(JSON.stringify({choices:[{finish_reason:'stop',message:{reasoning_content:
   await resetMark();pending=e.solve({subject:'Тест',homework:'WAIT синтетическое'});rejected=assert.rejects(pending,x=>x.status===409);await waitSeen();await assert.rejects(e.chat({messages:[user('Другое сообщение')]}),x=>x.status===429);
   await e.mode(true);await rejected;await dead();assert.equal(e.status().paused,true);await assert.rejects(e.chat({messages:[user('Проверка')]}),x=>x.status===409);
   await e.mode(false);
+  await resetMark();
+  const controller=new AbortController();
+  pending=e.chat({messages:[user('WAIT')]},controller.signal);
+  rejected=assert.rejects(pending,x=>x.status===409);
+  await waitSeen();controller.abort();await rejected;await dead();
   for(const question of ['FAIL','PARTIAL']){await assert.rejects(e.chat({messages:[user(question)]}),x=>x.status===502);await dead()}
   assert.equal((await e.chat({messages:[user('Привет')]})).answer,'user: Привет');await dead();
  }finally{await e.close();await rm(tmp,{recursive:true,force:true})}

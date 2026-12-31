@@ -28,7 +28,7 @@ export function validateChat(data){
  return {messages};
 }
 export function failure(status,message){let e=new Error(message);e.status=status;return e;}
-export function missingContext({homework}){return /^(?:(?:учебник|упр(?:ажнение)?\.?|№|номер|с(?:тр(?:аница)?)?\.?|п(?:ункт)?\.?|задание|параграф|гдз|решить|реши|выполнить|по рисунку|на фото|рис(?:унок)?\.?|см\.?|см\. рисунок)\s*|[\d\s,.:;№§\-–])+$/iu.test(homework)||/^(?:написать|напиши)\s+сочинение[.!?\s]*$/iu.test(homework);}
+export function missingContext({homework}){return /^(?:(?:учебник|упр(?:ажнение)?|№|номер|с(?:тр(?:аница)?)?|п(?:ункт)?|задание|параграф|гдз|решить|реши|выполнить|по рисунку|на фото|рис(?:унок)?|см\. рисунок|см)|[\d\s,.:;№§\-–])+$/iu.test(homework)||/^(?:написать|напиши)\s+сочинение[.!?\s]*$/iu.test(homework);}
 export function normalizeCompletion(obj){const s=obj?.choices?.[0]?.message?.content;if(typeof s!=='string'||obj.choices[0].finish_reason==='length')throw failure(502,'Ответ модели неполный. Сократи условие или уточни задание.');let j;try{j=JSON.parse(s.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\x60\x60\x60$/,''));}catch{throw failure(502,'Не удалось прочитать ответ модели. Попробуй ещё раз.');}if(!['solved','needs_context'].includes(j?.status)||typeof j.answer!=='string'||!j.answer.trim()||j.answer.length>18000||typeof j.explanation!=='string'||j.explanation.length>10000)throw failure(502,'Модель вернула неполный ответ: уточни условие.');return {status:j.status,answer:j.answer.trim(),explanation:j.explanation.trim(),model:MODEL};}
 // Qwen can emit reasoning in a separate field or in think tags. Only return final content.
 export function normalizeChatCompletion(obj){
@@ -41,10 +41,10 @@ export function normalizeChatCompletion(obj){
  return {answer,model:MODEL};
 }
 function reserve(){return new Promise((ok,no)=>{const s=net.createServer();s.once('error',no);s.listen(0,'127.0.0.1',()=>{let p=s.address().port;s.close(()=>ok(p));});});}
-export async function makeEngine({installedCheck=()=>process.platform==='win32'&&existsSync(exe)&&existsSync(modelFile),stateDir=DIR,enginePath=exe,modelPath=modelFile}={}){
- let paused=false,active=null,lastError='';const prefs=path.join(stateDir,'settings.json');
+export async function makeEngine({installedCheck=()=>process.platform==='win32'&&existsSync(exe)&&existsSync(modelFile),stateDir=DIR,enginePath=exe,engineArgs=[],modelPath=modelFile}={}){
+ let closed=false,paused=false,active=null,lastError='';const prefs=path.join(stateDir,'settings.json');
  try{paused=JSON.parse(await readFile(prefs,'utf8')).paused===true;}catch{}
- function status(){let installed=installedCheck();return {ready:installed&&!paused,installed,paused,busy:!!active,engineLoaded:!!active?.child&&!active?.ended,model:MODEL,detail:paused?'Режим игры: ИИ выключен.':!installed?'Модель не установлена. Запусти Install-AI.cmd на ПК. Ничего не отправляется в облако.':active?'ИИ готовит ответ на ПК.':lastError||'Готов. Модель загрузится только по запросу и выгрузится после ответа.'};}
+ function status(){let installed=installedCheck();return {ready:installed&&!paused,installed,paused,busy:!!active,engineLoaded:!!active?.child&&!active?.ended,model:MODEL,detail:paused?'Режим игры: ИИ выключен.':!installed?'Модель не установлена. Install-AI.cmd скачает на ПК Qwen3-8B (5,03 ГБ) и движок после подтверждения. Подготовь 7 ГБ.':active?'ИИ готовит ответ на ПК.':lastError||'Готов. Модель загрузится только по запросу и выгрузится после ответа.'};}
  async function stop(a){
   if(!a)return false;
   a.abort.abort();
@@ -55,27 +55,32 @@ export async function makeEngine({installedCheck=()=>process.platform==='win32'&
   }
   return true;
  }
- async function complete(request,normalize,errorMessage){
+ async function complete(request,normalize,errorMessage,signal){
+ if(closed||signal?.aborted)throw failure(409,'Сеанс завершён.');
  if(paused)throw failure(409,'Включён режим игры. Выключи его на ПК, чтобы общаться с ИИ.');if(!installedCheck())throw failure(503,'Модель не установлена. Запусти Install-AI.cmd на ПК.');if(active)throw failure(429,'Сначала дождись предыдущего ответа ИИ.');
  let a={abort:new AbortController(),child:null,ended:false};active=a;lastError='';let timeout=setTimeout(()=>a.abort.abort(new Error('timeout')),240000);timeout.unref?.();
+ const disconnect=()=>a.abort.abort();
+ signal?.addEventListener('abort',disconnect,{once:true});
+ const killOnExit=()=>{if(a.child&&!a.ended){try{a.child.kill();}catch{}}};
+ process.once('exit',killOnExit);
  try{let port=await reserve();a.abort.signal.throwIfAborted();let key=randomBytes(32).toString('base64url'),url='http://127.0.0.1:'+port,headers={authorization:'Bearer '+key};
  let deviceArgs=[];
  if(process.platform==='win32'&&enginePath===exe){const listing=await new Promise(resolve=>execFile(enginePath,['--list-devices'],{cwd:path.dirname(enginePath),windowsHide:true,timeout:15000,maxBuffer:64000,signal:a.abort.signal},(_e,out,err)=>resolve(String(out)+'\n'+String(err))));a.abort.signal.throwIfAborted();const gpu=listing.match(/^\s*(Vulkan\d+):\s+NVIDIA[^\r\n]*?\(\d+ MiB,\s*(\d+) MiB free\)/im);if(gpu){if(Number(gpu[2])<5900)throw failure(503,'Видеокарта занята. Заверши игру или включи режим игры; ИИ сейчас не запущен.');deviceArgs=['--device',gpu[1]];}}
- a.child=spawn(enginePath,['-m',modelPath,...deviceArgs,'--host','127.0.0.1','--port',String(port),'--api-key',key,'--ctx-size','6144','--parallel','1','--n-gpu-layers','99','--jinja','--no-webui','--no-warmup'],{cwd:path.dirname(enginePath),windowsHide:true,stdio:'ignore'});a.exit=new Promise(resolve=>{let done=()=>{a.ended=true;resolve();};a.child.once('exit',done);a.child.once('error',done);});
+ a.child=spawn(enginePath,[...engineArgs,'-m',modelPath,...deviceArgs,'--host','127.0.0.1','--port',String(port),'--ctx-size','6144','--parallel','1','--n-gpu-layers','99','--jinja','--no-webui','--no-warmup'],{cwd:path.dirname(enginePath),windowsHide:true,stdio:'ignore',env:{...process.env,LLAMA_API_KEY:key}});a.exit=new Promise(resolve=>{let done=()=>{a.ended=true;resolve();};a.child.once('exit',done);a.child.once('error',done);});
  let loaded=false;for(let i=0;i<180&&!loaded;i++){if(a.ended)throw failure(503,'Не удалось запустить llama.cpp. Проверь доступную память и совместимость драйвера.');a.abort.signal.throwIfAborted();try{const h=await fetch(url+'/health',{headers,redirect:'error',signal:AbortSignal.any([a.abort.signal,AbortSignal.timeout(1000)])});loaded=h.ok;await h.arrayBuffer();}catch{}if(!loaded)await new Promise(r=>setTimeout(r,350));}
  if(!loaded)throw failure(504,'Движок не успел загрузить модель.');const resp=await fetch(url+'/v1/chat/completions',{method:'POST',redirect:'error',headers:{...headers,'content-type':'application/json'},signal:a.abort.signal,body:JSON.stringify(request)});if(!resp.ok)throw failure(502,errorMessage);const result=normalize(await resp.json());a.abort.signal.throwIfAborted();return result;
- }catch(e){if(a.abort.signal.aborted)throw failure(a.abort.signal.reason?.message==='timeout'?504:409,a.abort.signal.reason?.message==='timeout'?'Время ответа истекло. Модель остановлена.':'Генерация остановлена.');if(e.status){lastError=e.message;throw e;}throw failure(503,'Связь с локальной моделью прервалась.');}finally{clearTimeout(timeout);await stop(a);active=null;}}
+ }catch(e){if(a.abort.signal.aborted)throw failure(a.abort.signal.reason?.message==='timeout'?504:409,a.abort.signal.reason?.message==='timeout'?'Время ответа истекло. Модель остановлена.':'Генерация остановлена.');if(e.status){lastError=e.message;throw e;}throw failure(503,'Связь с локальной моделью прервалась.');}finally{clearTimeout(timeout);signal?.removeEventListener('abort',disconnect);await stop(a);process.off('exit',killOnExit);active=null;}}
  return {
   status,
   async mode(v){if(typeof v!=='boolean')throw failure(400,'Недопустимый режим.');paused=v;if(v)await stop(active);await mkdir(stateDir,{recursive:true,mode:0o700});await writeFile(prefs,JSON.stringify({paused}),{mode:0o600});return status();},
-  async cancel(){return {cancelled:await stop(active)};},async close(){await stop(active);},
-  async solve(raw){
+  async cancel(){return {cancelled:await stop(active)};},async close(){closed=true;await stop(active);},
+  async solve(raw,signal){
    const task=validate(raw);if(missingContext(task))return {answer:'Добавь полное условие, тему сочинения или описание чертежа.',explanation:'Одного номера упражнения или отсылки к рисунку недостаточно.',model:'Проверка условия',status:'needs_context'};
-   return complete({messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(task)}],temperature:.3,top_p:.85,max_tokens:2300,stream:false,chat_template_kwargs:{enable_thinking:false},response_format:{type:'json_schema',json_schema:{name:'school_answer',strict:true,schema:responseSchema}}},normalizeCompletion,'Движок не обработал задание. Проверь условие или попробуй более короткий текст.');
+   return complete({messages:[{role:'system',content:system},{role:'user',content:JSON.stringify(task)}],temperature:.3,top_p:.85,max_tokens:2300,stream:false,chat_template_kwargs:{enable_thinking:false},response_format:{type:'json_schema',json_schema:{name:'school_answer',strict:true,schema:responseSchema}}},normalizeCompletion,'Движок не обработал задание. Проверь условие или попробуй более короткий текст.',signal);
   },
-  async chat(raw){
+  async chat(raw,signal){
    const {messages}=validateChat(raw);
-   return complete({messages:[{role:'system',content:CHAT_SYSTEM},...messages],temperature:.55,top_p:.9,max_tokens:1200,stream:false,chat_template_kwargs:{enable_thinking:false}},normalizeChatCompletion,'Движок не обработал сообщение. Попробуй сократить вопрос или историю беседы.');
+   return complete({messages:[{role:'system',content:CHAT_SYSTEM},...messages],temperature:.55,top_p:.9,max_tokens:1200,stream:false,chat_template_kwargs:{enable_thinking:false}},normalizeChatCompletion,'Движок не обработал сообщение. Попробуй сократить вопрос или историю беседы.',signal);
   }
  };
 }
